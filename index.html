@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>清明上河图</title>
+<meta name="description" content="用代码画成的《清明上河图》：可静可动，可放大，可走进画中。">
+<style>
+:root{--paper:#eadfc6;--dim:#a99a7c;--ink:#15100c;--seal:#b4301f;--kai:"KaiTi","STKaiti","Kaiti SC","楷体",serif;--song:"Songti SC","STSong","SimSun","Noto Serif SC",serif;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--paper);font-family:var(--kai);-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible{outline:1px solid var(--paper);outline-offset:3px}
+#gl{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none;cursor:grab}
+.drag #gl{cursor:grabbing!important}
+/* 开卷 */
+#intro{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:26px;background:#15100c;transition:opacity 1.2s,background 1.6s;z-index:9}
+.loaded #intro{background:transparent}
+#intro.off{opacity:0;pointer-events:none}
+#intro h1{font-size:clamp(44px,8vw,104px);font-weight:400;letter-spacing:.18em;text-indent:.18em;transition:opacity .8s}
+.loaded #intro h1,.loaded #bar,.loaded #step{opacity:0}
+#bar{width:min(320px,60vw);height:1px;background:#3a2f24}
+#bar i{display:block;height:1px;background:var(--paper);transform:scaleX(0);transform-origin:right;transition:transform .3s}
+#step{font-size:17px;color:var(--dim);letter-spacing:.12em}
+#open{position:fixed;left:50%;bottom:8.5vh;transform:translateX(-50%);width:84px;height:84px;background:var(--seal);color:#f5e8cf;font-size:31px;line-height:1.08;border-radius:5px;opacity:0;pointer-events:none;transition:opacity .9s .5s,background .2s;writing-mode:vertical-rl;letter-spacing:.04em;display:grid;place-content:center}
+#open.on{opacity:1;pointer-events:auto}#open:hover{background:#c83a27}
+/* 底栏 */
+#dock{position:fixed;inset:auto 0 0;padding:26px 28px max(12px,env(safe-area-inset-bottom));display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:26px;align-items:end;opacity:0;pointer-events:none;transform:translateY(12px);transition:opacity .8s,transform .8s;background:linear-gradient(transparent,rgba(15,11,8,.86) 46%)}
+.ready #dock{opacity:1;pointer-events:auto;transform:none}
+.bare #dock,.bare #card,.bare #cap,.bare #lab,.bare #tip{opacity:0!important;pointer-events:none!important}
+#sw{position:relative;width:104px;height:54px;border:1px solid #6d5c43;border-radius:4px;display:grid;grid-template-columns:1fr 1fr;font-size:25px;line-height:52px;text-align:center;background:#1c1510}
+#sw::before{content:"";position:absolute;inset:3px 51px 3px 3px;background:#5d5040;border-radius:2px;transition:transform .45s cubic-bezier(.3,1.3,.5,1),background .4s}
+#sw span{position:relative;color:#8e7f66;transition:color .3s}
+#sw span:first-child{color:#f3e8d0}.live #sw span:first-child{color:#8e7f66}.live #sw span:last-child{color:#f8ecd4}
+.live #sw::before{transform:translateX(50px);background:var(--seal)}
+#strip{position:relative;touch-action:none;cursor:pointer;padding-top:23px}
+#mini{display:block;width:100%;height:40px;border-radius:2px;background:#cbb78e;object-fit:fill}
+.night #mini{filter:brightness(.5) saturate(.7) hue-rotate(170deg)}
+#view{position:absolute;left:0;bottom:-3px;height:46px;border:2px solid var(--seal);border-radius:3px;pointer-events:none;background:rgba(255,245,215,.10)}
+#scenes button{position:absolute;top:0;transform:translateX(-50%);font-size:15px;color:#cdbf9f;white-space:nowrap;padding:2px 3px;transition:color .2s}
+#scenes button:hover{color:#fff6de}
+#scenes button::after{content:"";position:absolute;left:50%;top:100%;height:3px;width:1px;background:#8e7f66}
+#tools{display:grid;gap:9px;justify-items:end;font-size:17px}
+#tools div{display:flex;gap:15px;align-items:center}
+#tools button{color:#cdbf9f;padding:2px 0;border-bottom:1px solid transparent;transition:color .2s}
+#tools button:hover{color:#fff6de}
+#tools button[aria-pressed=true]{color:#fff1cf;border-color:var(--seal)}
+#tools .g{gap:10px}#tools .g+.g{padding-left:15px;border-left:1px solid #4a3d2e}
+#bIn{color:#fff1cf!important;background:var(--seal);padding:3px 12px 4px!important;border-radius:3px;border:0!important}
+#bIn:hover{background:#c83a27}
+/* 卡片：一张笺 */
+#card{position:fixed;right:34px;top:50%;width:min(318px,calc(100vw - 32px));padding:26px 26px 20px;background:#efe3c6;color:#2a1f16;border-radius:3px;box-shadow:0 18px 50px rgba(0,0,0,.42);opacity:0;pointer-events:none;transform:translate(18px,-56%);transition:opacity .35s,transform .45s cubic-bezier(.2,.9,.3,1);user-select:text}
+#card.on{opacity:1;pointer-events:auto;transform:translate(0,-56%)}
+#card .no{font-size:14px;color:#8a6f4c}
+#card h2{font-size:34px;font-weight:400;margin:6px 0 4px;letter-spacing:.04em}
+#card .meta{font-size:16px;color:#6a543a}
+#card blockquote{margin:16px 0 4px;font-size:21px;line-height:1.6;color:#7d2417}
+#card .body{margin-top:10px;font-size:17px;line-height:1.75;color:#3d2e20}
+#card .act{display:flex;gap:18px;margin-top:18px}
+#card .act button{font-size:17px;color:#7d2417;border-bottom:1px solid #b99a72;padding-bottom:2px}#card .act button:hover{color:#b4301f;border-color:#b4301f}
+#card .x{position:absolute;right:16px;top:18px;font-size:14px;color:#8a6f4c;padding:6px}
+#card.rare{background:#f4e6bd;box-shadow:0 0 0 2px #b4301f,0 18px 50px rgba(0,0,0,.42)}
+#hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.9);width:118px;height:118px;border-radius:6px;background:var(--seal);color:#f8ecd4;font-size:74px;line-height:112px;text-align:center;opacity:0;pointer-events:none;transition:opacity .7s,transform .7s;box-shadow:0 10px 40px rgba(60,10,0,.45)}
+#hint.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%);animation:beat 2.2s 1s infinite}
+#hint small{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:12px;font-size:19px;line-height:1.4;white-space:nowrap;color:#2a1f16;background:rgba(239,227,198,.92);padding:4px 14px;border-radius:3px}
+@keyframes beat{0%,100%{scale:1}50%{scale:1.06}}
+#cap{position:fixed;left:44px;top:11vh;display:flex;flex-direction:row-reverse;gap:14px;writing-mode:vertical-rl;background:rgba(239,227,198,.93);color:#2a1f16;padding:22px 15px;border-radius:3px;max-height:66vh;opacity:0;pointer-events:none;transition:opacity .9s;writing-mode:vertical-rl;display:block}
+#cap.on{opacity:1}
+#cap b{font-weight:400;font-size:31px;letter-spacing:.1em;margin-left:14px;display:block}
+#cap span{font-size:18px;line-height:1.75;letter-spacing:.06em;display:block}
+#lab{position:fixed;left:0;top:0;font-size:16px;background:#efe3c6;color:#2a1f16;padding:3px 10px;border-radius:3px;opacity:0;pointer-events:none;transition:opacity .15s;white-space:nowrap}
+#lab.on{opacity:1}#lab i{font-style:normal;color:#8a6f4c;margin-left:4px}
+#tip{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);font-size:17px;background:rgba(21,16,12,.82);color:var(--paper);padding:8px 18px;border-radius:3px;opacity:0;pointer-events:none;transition:opacity .5s;max-width:92vw;text-align:center}
+#tip.on{opacity:1}
+@media (max-width:900px){#dock{grid-template-columns:auto 1fr;gap:12px 14px;padding:20px 14px 12px}#strip{grid-column:1/-1;order:-1}#tools{font-size:16px;gap:6px}#tools div{gap:11px;flex-wrap:wrap;justify-content:flex-end}#tools .g{gap:8px}#scenes button{font-size:13px}#scenes button:nth-child(even){display:none}#card{right:16px;top:auto;bottom:190px;transform:translateY(18px)}#card.on{transform:none}#cap{left:16px}#bFull,#bSave{display:none}}
+@media (max-height:620px){#card{padding:16px 20px 14px}#card h2{font-size:27px}}
+@media (prefers-reduced-motion:reduce){#hint.on{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="清明上河图画卷"></canvas>
+<div id="cap" role="status"></div>
+<button id="hint" aria-label="让画动起来">动<small>点一下，让它活过来</small></button>
+<aside id="card" aria-live="polite"></aside>
+<div id="dock">
+  <button id="sw" role="switch" aria-checked="false" aria-label="静动切换" title="空格键切换"><span>静</span><span>动</span></button>
+  <div id="strip"><div id="scenes"></div><canvas id="mini"></canvas><div id="view"></div></div>
+  <div id="tools">
+    <div><button id="bTour">巡游</button><button id="bSeek">寻一人</button><button id="bIn">入画</button></div>
+    <div><div class="g" id="hour"><button aria-pressed="true">昼</button><button aria-pressed="false">暮</button><button aria-pressed="false">夜</button></div><div class="g" id="sky"><button aria-pressed="true">晴</button><button aria-pressed="false">雨</button><button aria-pressed="false">雪</button></div><div class="g"><button id="bSnd" aria-pressed="false">声</button><button id="bSave" title="把整幅画存成一张长图">存</button><button id="bFull" title="全屏">全屏</button></div></div>
+  </div>
+</div>
+<div id="lab"></div><div id="tip" role="status"></div>
+<div id="intro"><h1>清明上河图</h1><div id="bar"><i></i></div><div id="step">研墨</div><button id="open">展卷</button></div>
+<script src="js/core.js"></script><script src="js/builder.js"></script><script src="js/world.js"></script><script src="js/shaders.js"></script><script src="js/art.js"></script><script src="js/buildings.js"></script><script src="js/nature.js"></script><script src="js/figures.js"></script><script src="js/city.js"></script><script src="js/sim.js"></script><script src="js/render.js"></script><script src="js/content.js"></script><script src="js/audio.js"></script><script src="js/main.js"></script><script src="js/ui.js"></script>
+</body>
+</html>
